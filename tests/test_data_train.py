@@ -64,7 +64,7 @@ def test_download_rejects_html_and_cleans_up(tmp_path, monkeypatch):
     def fake_fetch(url, dest):
         dest.write_text("<html>blocked</html>")
     monkeypatch.setattr(data, "_fetch", fake_fetch)
-    with pytest.raises(RuntimeError, match="did not return a zip"):
+    with pytest.raises(RuntimeError, match="did not return an archive"):
         data.download_bonn(["balloon2"], root=tmp_path)
     assert not list(tmp_path.glob("*.zip"))
 
@@ -84,3 +84,35 @@ def test_download_uses_valid_zip_and_replaces_broken_one(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "_fetch", lambda url, dest: dest.write_bytes(good.read_bytes()))
     out = data.download_bonn(["crowd2"], root=root)
     assert (out["crowd2"] / "rgb").exists() and len(data.associate(out["crowd2"])) == 3
+
+
+def test_tum_download_uses_mirror_and_extracts(tmp_path, monkeypatch):
+    """First mirror fails, second returns a valid .tgz in TUM's layout."""
+    import tarfile
+    from vda_streaming import data
+
+    src = _fake_bonn(tmp_path / "src", n=3)
+    tgz = tmp_path / "good.tgz"
+    with tarfile.open(tgz, "w:gz") as tf:
+        tf.add(src, arcname="rgbd_dataset_freiburg1_desk")
+    calls = []
+
+    def fake_fetch(url, dest):
+        calls.append(url)
+        if "cvg.cit.tum.de" in url:
+            raise OSError("mirror down")
+        dest.write_bytes(tgz.read_bytes())
+    monkeypatch.setattr(data, "_fetch", fake_fetch)
+    out = data.download_tum(["fr1_desk"], root=tmp_path / "tum")
+    assert len(calls) == 2 and "freiburg1/rgbd_dataset_freiburg1_desk.tgz" in calls[1]
+    assert len(data.associate(out["fr1_desk"])) == 3
+
+
+def test_lazy_sequences_load_on_demand(tmp_path):
+    from vda_streaming.data import LazySequences
+    a, b = _fake_bonn(tmp_path / "a", n=5), _fake_bonn(tmp_path / "b", n=7)
+    seqs = LazySequences({"bonn/a": a, "tum/b": b}, max_frames=6)
+    assert len(seqs) == 2 and list(seqs) == ["bonn/a", "tum/b"]
+    assert seqs._cache is None
+    lens = {n: len(s.frames) for n, s in seqs.items()}
+    assert lens == {"bonn/a": 5, "tum/b": 6} and seqs._cache[0] == "tum/b"

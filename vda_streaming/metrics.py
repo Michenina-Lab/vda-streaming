@@ -90,13 +90,17 @@ def block_bootstrap_mean(series: list[np.ndarray], block: int = 32, n_boot: int 
 
 
 def paired_comparison(results_a: dict[str, dict], results_b: dict[str, dict], metric: str = "absrel",
-                      **kw) -> tuple[float, float, float]:
+                      dataset: str | None = None, **kw) -> tuple[float, float, float]:
     """Mean of (B - A) per frame over all shared videos, with a block-bootstrap CI.
 
-    ``results_x`` maps video name -> output of ``evaluate``. If the interval
-    excludes 0, the difference is unlikely to be noise from this sample of frames.
+    ``results_x`` maps video name -> output of ``evaluate``. ``dataset`` keeps
+    only videos named ``"<dataset>/..."``. If the interval excludes 0, the
+    difference is unlikely to be noise from this sample of frames.
     """
-    names = sorted(set(results_a) & set(results_b))
+    names = sorted(n for n in set(results_a) & set(results_b)
+                   if dataset is None or n.startswith(dataset + "/"))
+    if not names:
+        raise ValueError(f"No shared videos for dataset={dataset!r}")
     diffs = [results_b[n][metric] - results_a[n][metric] for n in names]
     return block_bootstrap_mean(diffs, **kw)
 
@@ -109,14 +113,27 @@ def evaluate_per_image(pred_disp: np.ndarray, gt_depth: np.ndarray) -> dict:
     return out
 
 
-def summary_table(results: dict[str, dict[str, dict]], metrics=("absrel", "delta1", "tce")):
-    """DataFrame: one row per method, mean of each metric over all frames of all videos."""
+def summary_table(results: dict[str, dict[str, dict]], metrics=("absrel", "delta1", "tce"),
+                  by_dataset: bool = True):
+    """DataFrame: one row per method, mean of each metric over all frames of all videos.
+
+    With ``by_dataset`` and video names like ``"bonn/crowd2"``, columns are split
+    per dataset (``bonn absrel``, ``tum absrel``, ...).
+    """
     import pandas as pd
 
     rows = {}
     for method, per_video in results.items():
-        rows[method] = {
-            m: float(np.nanmean(np.concatenate([r[m] for r in per_video.values()])))
-            for m in metrics if all(m in r for r in per_video.values())
-        }
+        groups = {"all": list(per_video)}
+        if by_dataset and all("/" in n for n in per_video):
+            groups = {}
+            for n in per_video:
+                groups.setdefault(n.split("/")[0], []).append(n)
+        row = {}
+        for g, names in sorted(groups.items()):
+            for m in metrics:
+                if all(m in per_video[n] for n in names):
+                    col = m if g == "all" else f"{g} {m}"
+                    row[col] = float(np.nanmean(np.concatenate([per_video[n][m] for n in names])))
+        rows[method] = row
     return pd.DataFrame(rows).T.round(4)

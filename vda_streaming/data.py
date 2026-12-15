@@ -1,4 +1,8 @@
-"""Bonn RGB-D Dynamic dataset: download, frame/depth association, clip sampling.
+"""Bonn and TUM RGB-D datasets: download, frame/depth association, clip sampling.
+
+TUM RGB-D uses exactly the same file format as Bonn (timestamped PNGs, depth
+factor 5000), so the same loader serves both. We never train on TUM: it is our
+cross-dataset test set.
 
 Bonn is one of the five video benchmarks of the paper (Table 1). It is freely
 downloadable, its ground truth is real Kinect depth, and it has 26 sequences,
@@ -10,6 +14,7 @@ from __future__ import annotations
 
 import random
 import shutil
+import tarfile
 import subprocess
 import urllib.request
 import zipfile
@@ -23,6 +28,15 @@ BONN_URL = "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn
 BONN_PAGE = "https://www.ipb.uni-bonn.de/data/rgbd-dynamic-dataset/index.html"
 DEPTH_FACTOR = 5000.0
 MIN_DEPTH, MAX_DEPTH = 0.1, 10.0  # evaluation range used by the official benchmark
+
+TUM_URLS = [
+    "https://cvg.cit.tum.de/rgbd/dataset/freiburg{fr}/rgbd_dataset_freiburg{fr}_{name}.tgz",
+    "https://vision.in.tum.de/rgbd/dataset/freiburg{fr}/rgbd_dataset_freiburg{fr}_{name}.tgz",
+]
+TUM_PAGE = "https://cvg.cit.tum.de/data/datasets/rgbd-dataset/download"
+# Cross-dataset evaluation: 4 static scenes with a moving camera (fr1) and 2 from
+# another Kinect (fr3), one of them with people walking. Each has >= 600 frames.
+TUM_SEQUENCES = ["fr1_desk", "fr1_xyz", "fr1_room", "fr1_360", "fr3_walking_xyz", "fr3_sitting_xyz"]
 
 # The 5 Bonn sequences used for video depth evaluation (DepthCrafter protocol,
 # followed by Video Depth Anything). Never train on these.
@@ -57,17 +71,56 @@ def _fetch(url: str, dest: Path) -> None:
     tmp.replace(dest)
 
 
-def _check_zip(path: Path, url: str) -> None:
-    if zipfile.is_zipfile(path):
+def _check_archive(path: Path, url: str, page: str) -> None:
+    if zipfile.is_zipfile(path) or tarfile.is_tarfile(path):
         return
     head = path.read_bytes()[:300].decode("utf-8", "replace")
     size = path.stat().st_size
     path.unlink()
     raise RuntimeError(
-        f"{url} did not return a zip file ({size} bytes, starts with: {head[:120]!r}). "
-        f"The server may be down or blocking automated downloads. Download the zip from "
-        f"{BONN_PAGE} in your browser and upload it to the data folder, then rerun this cell."
+        f"{url} did not return an archive ({size} bytes, starts with: {head[:120]!r}). "
+        f"The server may be down or blocking automated downloads. Download the file from "
+        f"{page} in your browser and upload it to the data folder, then rerun this cell."
     )
+
+
+def _check_zip(path: Path, url: str) -> None:
+    if not zipfile.is_zipfile(path):
+        _check_archive(path, url, BONN_PAGE)  # raises with a readable message
+        raise RuntimeError(f"{url} returned an archive that is not a zip file.")
+
+
+def download_tum(names: list[str], root: str | Path = "data/tum") -> dict[str, Path]:
+    """Download and extract TUM RGB-D sequences given as ``fr<k>_<name>``."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for short in names:
+        fr, name = short[2], short[4:]
+        folder = root / f"rgbd_dataset_freiburg{fr}_{name}"
+        if not (folder / "rgb").exists():
+            archive = root / f"{folder.name}.tgz"
+            if archive.exists() and not tarfile.is_tarfile(archive):
+                archive.unlink()
+            last_err = None
+            for template in TUM_URLS:
+                if archive.exists():
+                    break
+                url = template.format(fr=fr, name=name)
+                try:
+                    print(f"Downloading TUM {short} ...")
+                    _fetch(url, archive)
+                    _check_archive(archive, url, TUM_PAGE)
+                except Exception as err:  # try the next mirror
+                    last_err = err
+                    archive.unlink(missing_ok=True)
+            if not archive.exists():
+                raise RuntimeError(f"Could not download TUM {short}: {last_err}")
+            with tarfile.open(archive) as tf:
+                tf.extractall(root)
+            archive.unlink()
+        out[short] = _find_sequence_dir(folder)
+    return out
 
 
 def download_bonn(names: list[str], root: str | Path = "data/bonn") -> dict[str, Path]:
@@ -202,3 +255,40 @@ class BonnClipDataset:
             torch.from_numpy(np.ascontiguousarray(np.stack(disps))).float(),
             torch.from_numpy(np.ascontiguousarray(np.stack(masks))),
         )
+
+
+class LazySequences:
+    """Dict-like {video name: Sequence} that loads each video only when it is used.
+
+    500-frame videos take about 0.8 GB each in memory, so holding all eleven
+    evaluation videos at once does not fit on every machine. Iterating over
+    ``.items()`` loads one video at a time; the most recent one stays cached.
+    Names are prefixed with the dataset, e.g. ``"bonn/crowd2"``.
+    """
+
+    def __init__(self, dirs: dict[str, Path], max_frames: int, depth_dtype=np.float32):
+        self.dirs, self.max_frames, self.depth_dtype = dict(dirs), max_frames, depth_dtype
+        self._cache: tuple[str, Sequence] | None = None
+
+    def __getitem__(self, name: str) -> Sequence:
+        if self._cache is None or self._cache[0] != name:
+            seq = load_sequence(name, self.dirs[name], max_frames=self.max_frames)
+            seq.depths = seq.depths.astype(self.depth_dtype)
+            self._cache = (name, seq)
+        return self._cache[1]
+
+    def keys(self):
+        return list(self.dirs)
+
+    def __iter__(self):
+        return iter(self.dirs)
+
+    def __len__(self) -> int:
+        return len(self.dirs)
+
+    def __contains__(self, name) -> bool:
+        return name in self.dirs
+
+    def items(self):
+        for name in self.dirs:
+            yield name, self[name]

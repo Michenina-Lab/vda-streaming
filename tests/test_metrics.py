@@ -46,3 +46,15 @@ def test_paired_comparison_sign():
     b = {"v": {"absrel": np.full(100, 0.12)}}
     m, lo, hi = metrics.paired_comparison(a, b, n_boot=200)
     assert abs(m - 0.02) < 1e-9 and lo > 0
+
+
+def test_summary_and_paired_comparison_by_dataset():
+    r = lambda v: {"absrel": np.full(50, v), "delta1": np.full(50, 1 - v), "tce": np.full(49, v / 10)}
+    a = {"bonn/x": r(0.10), "tum/y": r(0.20)}
+    b = {"bonn/x": r(0.12), "tum/y": r(0.15)}
+    table = metrics.summary_table({"a": a, "b": b})
+    assert "bonn absrel" in table.columns and "tum absrel" in table.columns
+    assert abs(table.loc["a", "tum absrel"] - 0.20) < 1e-9
+    m_bonn, *_ = metrics.paired_comparison(a, b, dataset="bonn", n_boot=100)
+    m_tum, *_ = metrics.paired_comparison(a, b, dataset="tum", n_boot=100)
+    assert abs(m_bonn - 0.02) < 1e-9 and abs(m_tum + 0.05) < 1e-9

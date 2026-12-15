@@ -13,7 +13,7 @@ time, and does a small causal fine-tune of the temporal layers recover it?
 ```
 vda_streaming/          helper package, imported by the notebook
   setup.py              clones the official repo at a pinned commit, downloads weights
-  data.py               Bonn RGB-D download, RGB/depth association, training clips
+  data.py               Bonn and TUM RGB-D download, RGB/depth association, lazy loading, training clips
   inference.py          offline, official streaming, streaming with a chosen cache, single frame
   causal.py             causal mask for the temporal attention layers (context manager)
   metrics.py            per-video scale/shift alignment, AbsRel, δ1, flicker proxy, paired block bootstrap
@@ -32,31 +32,42 @@ at commit `4f5ae23` into `third_party/` and puts it on `sys.path`.
 ## Running
 
 Open `notebooks/streaming_vda.ipynb` in Colab or Kaggle with a GPU (on Kaggle,
-turn Internet on). Set `QUICK = True` in the configuration cell for a dry run of
-every part in a few minutes.
+turn Internet on) and pick `RUN_SIZE` in the configuration cell:
+
+| `RUN_SIZE` | Eval videos | Frames/video | Fine-tuning | Time on a T4 (estimate) |
+| --- | --- | --- | --- | --- |
+| `quick` | 2 Bonn + 1 TUM | 100 | 1 seed, 100 steps | minutes |
+| `standard` | 5 Bonn + 3 TUM | 300 | 1 seed, 1500 steps, 4 train videos | 2–3 h |
+| `overnight` | 5 Bonn + 6 TUM | 500 | 3 seeds, 1500 steps, 6 train videos | 7–9 h |
+
+For `overnight`, use Kaggle's *Save Version > Save & Run All* so it runs in the
+background. Part 5 checks the elapsed time and skips seeds that would not fit
+in `TIME_BUDGET_H` (11 h, below Kaggle's 12 h limit). Trained weights and results
+are saved in `outputs/` as they are produced.
 
 Locally:
 
 ```bash
 pip install -e ".[test]" torch torchvision
 python -c "from vda_streaming.setup import setup_official_repo; setup_official_repo()"
-pytest -q            # 15 tests, CPU, about 15 s
+pytest -q            # 20 tests, CPU, about 15 s
 ```
 
 ## Experiments in the notebook
 
-1. Offline vs official streaming on the 5 Bonn evaluation videos (paired, with block-bootstrap CIs).
+1. Offline vs official streaming on Bonn and TUM (paired, with block-bootstrap CIs, per dataset).
 2. Offline with a causal mask: does removing the future alone reproduce the drop?
 3. Drift: per-frame error against frame index.
 4. Streaming cache length: 1 to 31 past frames.
-5. Fine-tune the temporal layers on other Bonn videos, **causal vs control (no mask)**, evaluated in streaming.
+5. Fine-tune the temporal layers on other Bonn videos, **causal vs control (no mask)**, over 1–3 seeds,
+   evaluated in streaming on Bonn and on TUM (never seen in training).
 6. Single-image sanity check after fine-tuning.
 
 ## Caveats
 
-- Training and evaluation both use Bonn (different sequences), so the fine-tuned
-  results are not zero-shot. The control run is there to separate the effect of
-  the mask from in-domain adaptation.
+- Training uses Bonn sequences, so fine-tuned results on Bonn are not zero-shot.
+  TUM RGB-D is the cross-dataset check, and the control run separates the effect
+  of the mask from in-domain adaptation. Both datasets are indoor Kinect data.
 - `tce` is a simple flicker proxy, not the paper's TAE (which needs camera poses).
 - Defaults use ViT-S and 300 frames per video to fit a free GPU; the paper's
   headline numbers use ViT-L and up to 500 frames.
