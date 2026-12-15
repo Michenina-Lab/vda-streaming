@@ -31,10 +31,9 @@ at commit `4f5ae23` into `third_party/` and puts it on `sys.path`.
 
 ## Running
 
-Open `notebooks/streaming_vda.ipynb` in Colab or Kaggle with a GPU. Because the
-repository is private, add a GitHub token with read access as a secret named
-`GITHUB_TOKEN` (or make the repository public). Set `QUICK = True` in the
-configuration cell for a dry run of every part in a few minutes.
+Open `notebooks/streaming_vda.ipynb` in Colab or Kaggle with a GPU (on Kaggle,
+turn Internet on). Set `QUICK = True` in the configuration cell for a dry run of
+every part in a few minutes.
 
 Locally:
 
