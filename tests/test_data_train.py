@@ -54,3 +54,33 @@ def test_two_training_steps_change_only_temporal_layers(tmp_path, official):
     m2 = load_model("vits", None, "cpu", temporal_weights=tmp_path / "t.pth")
     assert all(torch.equal(m2.head.motion_modules.state_dict()[k], v)
                for k, v in model.head.motion_modules.state_dict().items())
+
+
+def test_download_rejects_html_and_cleans_up(tmp_path, monkeypatch):
+    """A server that answers with an HTML page must give a clear error, not BadZipFile."""
+    import pytest
+    from vda_streaming import data
+
+    def fake_fetch(url, dest):
+        dest.write_text("<html>blocked</html>")
+    monkeypatch.setattr(data, "_fetch", fake_fetch)
+    with pytest.raises(RuntimeError, match="did not return a zip"):
+        data.download_bonn(["balloon2"], root=tmp_path)
+    assert not list(tmp_path.glob("*.zip"))
+
+
+def test_download_uses_valid_zip_and_replaces_broken_one(tmp_path, monkeypatch):
+    import zipfile
+    from vda_streaming import data
+
+    src = _fake_bonn(tmp_path / "src", n=3)
+    good = tmp_path / "good.zip"
+    with zipfile.ZipFile(good, "w") as zf:
+        for p in src.rglob("*.png"):
+            zf.write(p, f"rgbd_bonn_crowd2/{p.relative_to(src)}")
+    root = tmp_path / "bonn"
+    root.mkdir()
+    (root / "rgbd_bonn_crowd2.zip").write_text("partial download")  # broken leftover
+    monkeypatch.setattr(data, "_fetch", lambda url, dest: dest.write_bytes(good.read_bytes()))
+    out = data.download_bonn(["crowd2"], root=root)
+    assert (out["crowd2"] / "rgb").exists() and len(data.associate(out["crowd2"])) == 3

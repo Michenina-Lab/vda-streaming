@@ -9,6 +9,8 @@ Depth PNGs store millimetres x 5 (factor 5000), as in the official benchmark.
 from __future__ import annotations
 
 import random
+import shutil
+import subprocess
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -36,24 +38,57 @@ TRAIN_SEQUENCES = [
 ]
 
 
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+
+
+def _fetch(url: str, dest: Path) -> None:
+    """Download ``url`` to ``dest`` via a temporary file, so an interrupted download
+    never leaves a broken file behind. Tries urllib (browser user agent), then wget."""
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f, length=1 << 20)
+    except Exception as err:
+        print(f"  urllib failed ({err}); trying wget ...")
+        if shutil.which("wget") is None:
+            raise
+        subprocess.run(["wget", "-q", "-U", USER_AGENT, "-O", str(tmp), url], check=True)
+    tmp.replace(dest)
+
+
+def _check_zip(path: Path, url: str) -> None:
+    if zipfile.is_zipfile(path):
+        return
+    head = path.read_bytes()[:300].decode("utf-8", "replace")
+    size = path.stat().st_size
+    path.unlink()
+    raise RuntimeError(
+        f"{url} did not return a zip file ({size} bytes, starts with: {head[:120]!r}). "
+        f"The server may be down or blocking automated downloads. Download the zip from "
+        f"{BONN_PAGE} in your browser and upload it to the data folder, then rerun this cell."
+    )
+
+
 def download_bonn(names: list[str], root: str | Path = "data/bonn") -> dict[str, Path]:
-    """Download and unzip Bonn sequences. Returns {name: sequence folder}."""
+    """Download and unzip Bonn sequences. Returns {name: sequence folder}.
+
+    A zip that is already in ``root`` (e.g. uploaded by hand) is used as is.
+    """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     out = {}
     for name in names:
         folder = root / f"rgbd_bonn_{name}"
         if not (folder / "rgb").exists():
+            url = BONN_URL.format(name=name)
             zip_path = root / f"rgbd_bonn_{name}.zip"
+            if zip_path.exists() and not zipfile.is_zipfile(zip_path):
+                zip_path.unlink()  # leftover from an earlier failed download
             if not zip_path.exists():
                 print(f"Downloading {name} ...")
-                try:
-                    urllib.request.urlretrieve(BONN_URL.format(name=name), zip_path)
-                except Exception as err:  # keep the message actionable
-                    raise RuntimeError(
-                        f"Could not download Bonn sequence '{name}' ({err}). "
-                        f"Download it by hand from {BONN_PAGE} and unzip it into {root}."
-                    ) from err
+                _fetch(url, zip_path)
+            _check_zip(zip_path, url)
             with zipfile.ZipFile(zip_path) as zf:
                 zf.extractall(root)
             zip_path.unlink()
