@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vda-streaming"
+version = "0.1.0"
+description = "Course project: streaming Video Depth Anything"
+requires-python = ">=3.9"
+# torch, torchvision, numpy, opencv, matplotlib and pandas are preinstalled on Colab and Kaggle.
+dependencies = ["einops", "easydict", "opencv-python-headless", "matplotlib", "pandas", "tqdm"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["vda_streaming"]

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+third_party/
+checkpoints/
+data/
+outputs/
+.ipynb_checkpoints/
