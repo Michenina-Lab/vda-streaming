@@ -17,7 +17,7 @@ vda_streaming/          helper package, imported by the notebook
   inference.py          offline, official streaming, streaming with a chosen cache, single frame
   causal.py             causal mask for the temporal attention layers (context manager)
   metrics.py            per-video scale/shift alignment, AbsRel, δ1, flicker proxy, paired block bootstrap
-  train.py              fine-tunes only the 4 temporal layers with the official VideoDepthLoss
+  train.py              fine-tunes only the 4 temporal layers (official VideoDepthLoss), on ground truth or by distillation from the offline model
   experiments.py        runs a method over several videos, drift slope, save/load results
   benchmark.py          time per frame and peak GPU memory of each inference method, GPU name
   plots.py              figures used in the notebook

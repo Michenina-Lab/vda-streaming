@@ -116,3 +116,25 @@ def test_lazy_sequences_load_on_demand(tmp_path):
     assert seqs._cache is None
     lens = {n: len(s.frames) for n, s in seqs.items()}
     assert lens == {"bonn/a": 5, "tum/b": 6} and seqs._cache[0] == "tum/b"
+
+
+def test_distillation_targets_the_teacher(tmp_path, official):
+    """Without the mask, a student identical to its teacher has (almost) zero loss;
+    with the mask it does not, and training never changes the teacher."""
+    import copy
+    from vda_streaming.data import BonnClipDataset
+    from vda_streaming.inference import load_model
+    from vda_streaming.train import train_temporal_layers
+    torch.manual_seed(0)
+    teacher = randomize_temporal(load_model("vits", None, "cpu"))
+    teacher_before = copy.deepcopy(teacher.state_dict())
+    ds = BonnClipDataset([_fake_bonn(tmp_path)], clip_len=4, size=56, length=4)
+    kw = dict(steps=1, batch_size=1, lr=0.0, device="cpu", num_workers=0, teacher=teacher)
+    same = train_temporal_layers(copy.deepcopy(teacher), ds, causal=False, **kw)
+    masked = train_temporal_layers(copy.deepcopy(teacher), ds, causal=True, **kw)
+    assert same[0]["total_loss"] < 1e-4 < masked[0]["total_loss"]
+    student = copy.deepcopy(teacher)
+    train_temporal_layers(student, ds, causal=True, **(kw | {"lr": 1e-3, "steps": 2}))
+    assert all(torch.equal(teacher_before[k], v) for k, v in teacher.state_dict().items())
+    t_mm, s_mm = teacher.head.motion_modules.state_dict(), student.head.motion_modules.state_dict()
+    assert any(not torch.equal(t_mm[k], s_mm[k]) for k in t_mm)
