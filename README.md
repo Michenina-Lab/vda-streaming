@@ -23,6 +23,7 @@ vda_streaming/          helper package, imported by the notebook
   plots.py              figures used in the notebook
 notebooks/
   streaming_vda.ipynb   the project notebook (Colab / Kaggle), in the style of the course TPs
+  part8_distillation.ipynb  runs only Part 8 (distillation), reusing the outputs of a finished run
 tests/                  CPU tests with random weights (pytest)
 ```
 
