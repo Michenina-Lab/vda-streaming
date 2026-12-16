@@ -19,6 +19,7 @@ vda_streaming/          helper package, imported by the notebook
   metrics.py            per-video scale/shift alignment, AbsRel, δ1, flicker proxy, paired block bootstrap
   train.py              fine-tunes only the 4 temporal layers with the official VideoDepthLoss
   experiments.py        runs a method over several videos, drift slope, save/load results
+  benchmark.py          time per frame and peak GPU memory of each inference method, GPU name
   plots.py              figures used in the notebook
 notebooks/
   streaming_vda.ipynb   the project notebook (Colab / Kaggle), in the style of the course TPs
