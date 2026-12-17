@@ -138,3 +138,20 @@ def test_distillation_targets_the_teacher(tmp_path, official):
     assert all(torch.equal(teacher_before[k], v) for k, v in teacher.state_dict().items())
     t_mm, s_mm = teacher.head.motion_modules.state_dict(), student.head.motion_modules.state_dict()
     assert any(not torch.equal(t_mm[k], s_mm[k]) for k in t_mm)
+
+
+def test_training_falls_back_to_a_smaller_batch(monkeypatch):
+    from vda_streaming import train
+    calls = []
+
+    def fake_train(model, dataset, batch_size, **kw):
+        calls.append(batch_size)
+        if batch_size > 1:
+            raise torch.cuda.OutOfMemoryError("fake")
+        return [{"total_loss": 0.0}]
+
+    monkeypatch.setattr(train, "train_temporal_layers", fake_train)
+    models = []
+    model, hist, bs = train.train_with_fallback(lambda: models.append(object()) or models[-1],
+                                                lambda b: list(range(b)), batch_size=4, causal=True, steps=1)
+    assert calls == [4, 2, 1] and bs == 1 and model is models[-1] and len(models) == 3

@@ -109,3 +109,29 @@ def train_temporal_layers(model, dataset, causal: bool, steps: int = 2000, batch
 def save_temporal_weights(model, path: str | Path) -> None:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     torch.save(model.head.motion_modules.state_dict(), path)
+
+
+def train_with_fallback(make_model, make_dataset, batch_size: int, **kw):
+    """``train_temporal_layers`` that halves the batch size if the GPU runs out of memory.
+
+    ``make_model()`` returns a fresh model and ``make_dataset(batch_size)`` the
+    training clips; both are rebuilt for every attempt, so a retry starts from
+    the original weights. The number of steps stays the same. Returns
+    ``(model, history, batch_size)``: keep the returned batch size for the next
+    runs, so they do not hit the same error again.
+    """
+    import gc
+
+    while True:
+        model = make_model()
+        try:
+            history = train_temporal_layers(model, make_dataset(batch_size), batch_size=batch_size, **kw)
+            return model, history, batch_size
+        except torch.cuda.OutOfMemoryError:
+            del model
+            gc.collect()
+            torch.cuda.empty_cache()
+            if batch_size == 1:
+                raise
+            batch_size //= 2
+            print(f"Out of GPU memory: retrying with batch size {batch_size}.")

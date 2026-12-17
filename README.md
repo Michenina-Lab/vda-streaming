@@ -23,6 +23,7 @@ vda_streaming/          helper package, imported by the notebook
   plots.py              figures used in the notebook
 notebooks/
   streaming_vda.ipynb   the project notebook (Colab / Kaggle), in the style of the course TPs
+  streaming_vda_vitl.ipynb  the same notebook, set up for ViT-L (RUN_SIZE "large")
   part8_distillation.ipynb  runs only Part 8 (distillation), reusing the outputs of a finished run
 tests/                  CPU tests with random weights (pytest)
 ```
@@ -41,6 +42,7 @@ turn Internet on) and pick `RUN_SIZE` in the configuration cell:
 | `quick` | 2 Bonn + 1 TUM | 100 | 1 seed, 100 steps | minutes |
 | `standard` | 5 Bonn + 3 TUM | 300 | 1 seed, 1500 steps, 4 train videos | 2–3 h |
 | `overnight` | 5 Bonn + 6 TUM | 500 | 3 seeds, 1500 steps, 6 train videos | 7–9 h |
+| `large` (ViT-L) | 5 Bonn + 6 TUM | 500 | 1 seed, 1500 steps, 6 train videos, 3 cache settings | 7–9 h |
 
 For `overnight`, use Kaggle's *Save Version > Save & Run All* so it runs in the
 background. Part 5 checks the elapsed time and skips seeds that would not fit
