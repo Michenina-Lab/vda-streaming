@@ -25,6 +25,7 @@ notebooks/
   streaming_vda.ipynb   the project notebook (Colab / Kaggle), in the style of the course TPs
   streaming_vda_vitl.ipynb  the same notebook, set up for ViT-L (RUN_SIZE "large")
   part8_distillation.ipynb  runs only Part 8 (distillation), reusing the outputs of a finished run
+  single_image_check.ipynb  single-image accuracy of every saved fine-tune (causal, control, distill)
 tests/                  CPU tests with random weights (pytest)
 ```
 
