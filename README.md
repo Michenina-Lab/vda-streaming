@@ -20,12 +20,10 @@ vda_streaming/          helper package, imported by the notebook
   train.py              fine-tunes only the 4 temporal layers (official VideoDepthLoss), on ground truth or by distillation from the offline model
   experiments.py        runs a method over several videos, drift slope, save/load results
   benchmark.py          time per frame and peak GPU memory of each inference method, GPU name
+  hub.py                loads the results and weights of a finished run (Hugging Face or a local folder)
   plots.py              figures used in the notebook
 notebooks/
   streaming_vda.ipynb   the project notebook (Colab / Kaggle), in the style of the course TPs
-  streaming_vda_vitl.ipynb  the same notebook, set up for ViT-L (RUN_SIZE "large")
-  part8_distillation.ipynb  runs only Part 8 (distillation), reusing the outputs of a finished run
-  single_image_check.ipynb  single-image accuracy of every saved fine-tune (causal, control, distill)
 tests/                  CPU tests with random weights (pytest)
 ```
 
@@ -36,7 +34,28 @@ at commit `4f5ae23` into `third_party/` and puts it on `sys.path`.
 ## Running
 
 Open `notebooks/streaming_vda.ipynb` in Colab or Kaggle with a GPU (on Kaggle,
-turn Internet on) and pick `RUN_SIZE` in the configuration cell:
+turn Internet on) and choose `MODE` in the configuration cell.
+
+**`MODE = "load"`** reuses our finished runs: the per-frame results and the
+fine-tuned temporal layers (causal, control and distillation, every seed) are
+downloaded from the Hugging Face repository in `LOAD_FROM`, nothing is trained,
+and only the example figures are recomputed (about 15 to 20 minutes on a T4,
+mostly the dataset download). `LOAD_FROM` can also be a folder, e.g.
+`/kaggle/input/` with finished Kaggle runs attached as inputs. The run size is
+set automatically to the one of the finished run (`overnight` for ViT-S,
+`large` for ViT-L).
+
+Files in the Hugging Face repository, one folder per encoder:
+
+```
+vits/results.pkl  vits/single.pkl  vits/speed_vits.csv  vits/temporal_{causal,control,distill}_vits_s{0,1,2}.pth
+vitl/results.pkl  vitl/single.pkl  vitl/speed_vitl.csv  vitl/temporal_{causal,control,distill}_vitl_s0.pth
+```
+
+The ViT-L files derive from Video-Depth-Anything-Large, which is licensed
+CC-BY-NC-4.0 (non-commercial); ViT-S derives from the Apache-2.0 Small model.
+
+**`MODE = "train"`** computes everything; pick `RUN_SIZE`:
 
 | `RUN_SIZE` | Eval videos | Frames/video | Fine-tuning | Time on a T4 (estimate) |
 | --- | --- | --- | --- | --- |
@@ -55,7 +74,7 @@ Locally:
 ```bash
 pip install -e ".[test]" torch torchvision
 python -c "from vda_streaming.setup import setup_official_repo; setup_official_repo()"
-pytest -q            # 20 tests, CPU, about 15 s
+pytest -q            # 26 tests, CPU, about 1 min
 ```
 
 ## Experiments in the notebook

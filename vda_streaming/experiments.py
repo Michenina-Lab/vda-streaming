@@ -33,6 +33,20 @@ def run_on_sequences(infer: Callable[[np.ndarray], np.ndarray], sequences: dict,
     return results, kept
 
 
+def cached_run(results: dict, key: str, infer: Callable[[np.ndarray], np.ndarray], sequences: dict,
+               keep: str | None = None, **kw):
+    """``run_on_sequences``, unless ``results`` already has ``key`` (loaded from a finished run).
+
+    In that case nothing is evaluated again; only the ``keep`` video is predicted
+    (if given), because the figures need its depth maps, which are not saved.
+    Returns the same pair as ``run_on_sequences``.
+    """
+    if key not in results:
+        return run_on_sequences(infer, sequences, keep=keep, **kw)
+    print(f"{key}: loaded from the finished run")
+    return results[key], (infer(sequences[keep].frames) if keep is not None else None)
+
+
 def average_over_sequences(per_video: dict[str, dict], metrics=("absrel", "delta1", "tce")) -> dict:
     """Per-frame curves averaged across videos (videos are cut to the shortest length)."""
     out = {}
