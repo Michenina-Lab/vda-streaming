@@ -11,6 +11,8 @@ VDA's temporal attention is trained to see past *and* future frames. The authors
 mode can only see the past, and it loses accuracy (δ1 0.926 → 0.836 on ScanNet, reported in their README).
 We test why, and we try two ways to recover the loss without retraining the whole model:
 causal fine-tuning of the temporal layers, and distillation from the offline model.
+All results below use the small ViT-S backbone.
+*[Once the ViT-L run is done: "All results use ViT-S, and we check the main findings with ViT-L, the paper's main model."]*
 
 The project was carried out for the course *Deep Learning for Computer Vision* at Télécom Paris (IP Paris).
 
@@ -60,7 +62,7 @@ exercise sheets: each part ends with questions to answer.
 | `quick` | 2 Bonn + 1 TUM | 100 | 1 seed, 100 steps | about 15 min |
 | `standard` | 5 Bonn + 3 TUM | 300 | 1 seed, 1500 steps | about 2 h |
 | `overnight` (ViT-S) | 5 Bonn + 6 TUM | 500 | 3 seeds, 1500 steps | about 5 h |
-| `large` (ViT-L) | 5 Bonn + 6 TUM | 500 | 1 seed, 1500 steps | about 7–9 h |
+| `large` (ViT-L) | 5 Bonn + 6 TUM | 500 | 1 seed, 1500 steps | about 7–9 h *[replace with the measured time]* |
 
 - Choose the model with `ENCODER = "vits"` (28M parameters) or `"vitl"` (382M, the paper's main model).
 - For long runs on Kaggle, use *Save Version > Save & Run All*. `TIME_BUDGET_H` (11 h) skips seeds that would not fit in Kaggle's 12 h limit.
@@ -120,6 +122,8 @@ The helper code lives in the `vda_streaming` package:
 
 ViT-S, streaming unless marked, mean over 3 seeds for trained models (Kaggle, Tesla T4).
 
+*[Once the ViT-L run is done: add a second table (ViT-L, one seed) and one bullet saying whether each finding below holds for the larger model.]*
+
 | Method | Bonn AbsRel ↓ | Bonn δ1 ↑ | TUM AbsRel ↓ | TUM δ1 ↑ |
 | --- | --- | --- | --- | --- |
 | Offline (reference) | 0.075 | 0.972 | 0.107 | 0.899 |
@@ -146,7 +150,8 @@ ViT-S, streaming unless marked, mean over 3 seeds for trained models (Kaggle, Te
   where the authors measured the streaming drop.
 - **Flicker:** `tce` (error of the depth change between consecutive frames) instead of the paper's TAE,
   which needs camera poses.
-- **Model size:** most results use ViT-S; ViT-L runs with one seed.
+- **Model size:** all results use ViT-S (28M parameters); the paper's headline numbers use ViT-L (382M).
+  *[Once the ViT-L run is done: "ViT-S with 3 seeds, and ViT-L with one seed."]*
 - **Training:** short fine-tunes (1500 steps, clips of 16 frames at 280 px) of the temporal layers only, on Bonn,
   which is also one of the test datasets. TUM is the cross-dataset check.
 
