@@ -46,3 +46,37 @@ def interval_plot(rows: dict[str, tuple[float, float, float]], xlabel: str):
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     return fig
+
+
+def save_comparison_gif(frames: np.ndarray, depths: dict[str, np.ndarray], path, fps: int = 12,
+                        width: int = 320, cmap: str = "Spectral_r", step: int = 1) -> None:
+    """Side-by-side animation: the RGB video, then one coloured depth panel per method.
+
+    Each method gets one colour range for the whole clip (2nd to 98th percentile of
+    its disparity), so flicker shows up as colour changes over time, as in the
+    official demos. ``step`` keeps every ``step``-th frame to make the file smaller.
+    """
+    import cv2
+    from PIL import Image
+
+    h0, w0 = frames.shape[1:3]
+    height = round(h0 * width / w0)
+    colormap = plt.get_cmap(cmap)
+    ranges = {k: np.percentile(d, [2, 98]) for k, d in depths.items()}
+    label_h = 22
+
+    def panel(img: np.ndarray, title: str) -> np.ndarray:
+        img = cv2.resize(img, (width, height), interpolation=cv2.INTER_AREA)
+        bar = np.full((label_h, width, 3), 255, np.uint8)
+        cv2.putText(bar, title, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+        return np.concatenate([bar, img], axis=0)
+
+    images = []
+    for i in range(0, len(frames), step):
+        row = [panel(frames[i], "input")]
+        for name, d in depths.items():
+            lo, hi = ranges[name]
+            x = np.clip((d[i] - lo) / max(hi - lo, 1e-8), 0, 1)
+            row.append(panel((colormap(x)[..., :3] * 255).astype(np.uint8), name))
+        images.append(Image.fromarray(np.concatenate(row, axis=1)))
+    images[0].save(path, save_all=True, append_images=images[1:], duration=round(1000 / fps), loop=0, optimize=False)

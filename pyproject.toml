@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Course project: streaming Video Depth Anything"
 requires-python = ">=3.9"
 # torch, torchvision, numpy, opencv, matplotlib and pandas are preinstalled on Colab and Kaggle.
-dependencies = ["einops", "easydict", "opencv-python-headless", "matplotlib", "pandas", "tqdm"]
+dependencies = ["einops", "easydict", "opencv-python-headless", "matplotlib", "pandas", "tqdm", "huggingface_hub"]
 
 [project.optional-dependencies]
 test = ["pytest"]
