@@ -148,8 +148,11 @@ ViT-S, streaming unless marked, mean over 3 seeds for trained models (Kaggle, Te
 
 - **Benchmark:** 11 videos from Bonn and TUM RGB-D (indoor, Kinect), not the paper's full benchmark; no ScanNet,
   where the authors measured the streaming drop.
-- **Flicker:** `tce` (error of the depth change between consecutive frames) instead of the paper's TAE,
-  which needs camera poses.
+- **Flicker:** we measure `tce` instead of the paper's TAE. TAE warps each predicted depth map into the next
+  frame using the camera's motion (poses) and measures how badly the two disagree. `tce` skips the warping: at
+  each pixel it compares the predicted depth change between two consecutive frames with the sensor's depth change.
+  It is simpler and needs no poses, but camera motion also counts as change. The paper reports TAE on static
+  ScanNet scenes; our Bonn videos contain moving people, where warping with the camera motion alone is wrong.
 - **Model size:** all results use ViT-S (28M parameters); the paper's headline numbers use ViT-L (382M).
   *[Once the ViT-L run is done: "ViT-S with 3 seeds, and ViT-L with one seed."]*
 - **Training:** short fine-tunes (1500 steps, clips of 16 frames at 280 px) of the temporal layers only, on Bonn,
