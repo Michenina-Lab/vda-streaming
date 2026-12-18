@@ -58,3 +58,14 @@ def test_summary_and_paired_comparison_by_dataset():
     m_bonn, *_ = metrics.paired_comparison(a, b, dataset="bonn", n_boot=100)
     m_tum, *_ = metrics.paired_comparison(a, b, dataset="tum", n_boot=100)
     assert abs(m_bonn - 0.02) < 1e-9 and abs(m_tum + 0.05) < 1e-9
+
+
+def test_comparison_gif(tmp_path):
+    from PIL import Image
+    from vda_streaming.plots import save_comparison_gif
+    rng = np.random.default_rng(0)
+    frames = rng.integers(0, 255, (4, 48, 64, 3), dtype=np.uint8)
+    save_comparison_gif(frames, {"a": rng.random((4, 48, 64)), "b": rng.random((4, 48, 64))},
+                        tmp_path / "x.gif", width=64)
+    im = Image.open(tmp_path / "x.gif")
+    assert im.n_frames == 4 and im.size == (3 * 64, 48 + 22)
