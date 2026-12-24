@@ -158,11 +158,32 @@ def _find_sequence_dir(folder: Path) -> Path:
     return hits[0]
 
 
-def associate(seq_dir: str | Path, max_dt: float = 0.02) -> list[tuple[Path, Path]]:
-    """Pair each RGB frame with the depth map closest in time (file names are timestamps)."""
+def _official_sort(paths: list[Path]) -> list[Path]:
+    """File order used by the official benchmark (``get_sorted_files`` in eval_utils.py)."""
+    paths = sorted(paths, key=lambda p: p.name)
+    try:
+        return sorted(paths, key=lambda p: int(p.name.split(".")[0][-4:]))
+    except ValueError:
+        return paths
+
+
+def associate(seq_dir: str | Path, max_dt: float = 0.02, pairing: str = "timestamp") -> list[tuple[Path, Path]]:
+    """Pair RGB frames with depth maps.
+
+    ``pairing="timestamp"`` (default): each RGB frame gets the depth map closest
+    in time, within ``max_dt`` seconds (file names are timestamps), the standard
+    association for TUM-format datasets.
+    ``pairing="index"``: the i-th RGB file with the i-th depth file, in the file
+    order of the official benchmark script, with no timestamp check.
+    """
+    assert pairing in ("timestamp", "index"), pairing
     seq_dir = Path(seq_dir)
     rgbs = sorted((seq_dir / "rgb").glob("*.png"))
     depths = sorted((seq_dir / "depth").glob("*.png"))
+    if pairing == "index":
+        rgbs, depths = _official_sort(rgbs), _official_sort(depths)
+        n = min(len(rgbs), len(depths))
+        return list(zip(rgbs[:n], depths[:n]))
     try:
         d_t = np.array([float(p.stem) for p in depths])
         pairs = []
@@ -174,6 +195,21 @@ def associate(seq_dir: str | Path, max_dt: float = 0.02) -> list[tuple[Path, Pat
     except ValueError:  # names are not timestamps: fall back to index pairing like the official script
         n = min(len(rgbs), len(depths))
         return list(zip(rgbs[:n], depths[:n]))
+
+
+def pairing_offsets(seq_dir: str | Path, max_frames: int = 500) -> dict:
+    """How far apart in time the RGB and depth of each pair are, under index pairing.
+
+    Returns the number of RGB and depth files and the time gap |t_rgb - t_depth|
+    (seconds) of the first ``max_frames`` index pairs. A large gap means the
+    official file-order pairing compares a frame with the depth of another moment.
+    """
+    seq_dir = Path(seq_dir)
+    n_rgb = len(list((seq_dir / "rgb").glob("*.png")))
+    n_depth = len(list((seq_dir / "depth").glob("*.png")))
+    pairs = associate(seq_dir, pairing="index")[:max_frames]
+    gaps = np.array([abs(float(r.stem) - float(d.stem)) for r, d in pairs])
+    return {"n_rgb": n_rgb, "n_depth": n_depth, "gaps": gaps}
 
 
 def read_rgb(path: Path) -> np.ndarray:
@@ -192,9 +228,10 @@ class Sequence:
     depths: np.ndarray  # (T, H, W) float32 metres, 0 = invalid
 
 
-def load_sequence(name: str, seq_dir: str | Path, max_frames: int = 300, start: int = 0) -> Sequence:
+def load_sequence(name: str, seq_dir: str | Path, max_frames: int = 300, start: int = 0,
+                  pairing: str = "timestamp") -> Sequence:
     """Load up to ``max_frames`` consecutive frames (the paper evaluates up to 500)."""
-    pairs = associate(seq_dir)[start : start + max_frames]
+    pairs = associate(seq_dir, pairing=pairing)[start : start + max_frames]
     frames = np.stack([read_rgb(r) for r, _ in pairs])
     depths = np.stack([read_depth(d) for _, d in pairs])
     return Sequence(name, frames, depths)
@@ -266,13 +303,15 @@ class LazySequences:
     Names are prefixed with the dataset, e.g. ``"bonn/crowd2"``.
     """
 
-    def __init__(self, dirs: dict[str, Path], max_frames: int, depth_dtype=np.float32):
+    def __init__(self, dirs: dict[str, Path], max_frames: int, depth_dtype=np.float32,
+                 pairing: str = "timestamp"):
         self.dirs, self.max_frames, self.depth_dtype = dict(dirs), max_frames, depth_dtype
+        self.pairing = pairing
         self._cache: tuple[str, Sequence] | None = None
 
     def __getitem__(self, name: str) -> Sequence:
         if self._cache is None or self._cache[0] != name:
-            seq = load_sequence(name, self.dirs[name], max_frames=self.max_frames)
+            seq = load_sequence(name, self.dirs[name], max_frames=self.max_frames, pairing=self.pairing)
             seq.depths = seq.depths.astype(self.depth_dtype)
             self._cache = (name, seq)
         return self._cache[1]

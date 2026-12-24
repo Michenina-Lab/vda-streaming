@@ -29,6 +29,23 @@ def test_association_and_loading(tmp_path):
     assert s.depths.max() < 5.01 and (s.depths == 0).any()
 
 
+def test_index_pairing(tmp_path):
+    from vda_streaming import data
+    seq = _fake_bonn(tmp_path)
+    # an extra depth map at the start shifts every index pair by one frame
+    import shutil
+    first = sorted((seq / "depth").glob("*.png"))[0]
+    shutil.copy(first, seq / "depth" / f"{float(first.stem) - 0.033:.6f}.png")
+    ts = data.associate(seq)
+    idx = data.associate(seq, pairing="index")
+    assert len(ts) == 12 and len(idx) == 12
+    assert all(abs(float(r.stem) - float(d.stem)) < 0.02 for r, d in ts)
+    off = data.pairing_offsets(seq)
+    assert off["n_rgb"] == 12 and off["n_depth"] == 13 and off["gaps"].min() > 0.02
+    s = data.load_sequence("fake", seq, max_frames=5, pairing="index")
+    assert s.frames.shape == (5, 60, 80, 3)
+
+
 def test_clip_dataset(tmp_path):
     from vda_streaming.data import BonnClipDataset
     ds = BonnClipDataset([_fake_bonn(tmp_path)], clip_len=4, size=56)
