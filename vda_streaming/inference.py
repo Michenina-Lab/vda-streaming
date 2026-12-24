@@ -23,6 +23,8 @@ def load_model(encoder: str = "vits", ckpt: str | Path | None = None, device: st
     ``temporal_weights`` optionally overrides the 4 temporal layers with a file
     saved by ``train.save_temporal_weights`` (our fine-tuned layers).
     """
+    from .memory import install as memory_efficient_attention
+    memory_efficient_attention()   # same output, much less GPU memory (needed for ViT-L)
     if streaming:
         from video_depth_anything.video_depth_stream import VideoDepthAnything
     else:
