@@ -11,7 +11,10 @@ import torch
 
 def hardware_info(device: str = "cuda") -> dict:
     """GPU (or CPU) name and library versions, to report next to the timings."""
-    info = {"device": device, "torch": torch.__version__}
+    from .memory import _STATE
+
+    info = {"device": device, "torch": torch.__version__,
+            "encoder_attention": "sdpa" if _STATE["installed"] else "official"}
     if device == "cuda" and torch.cuda.is_available():
         props = torch.cuda.get_device_properties(0)
         info.update(gpu=props.name, gpu_memory_gb=round(props.total_memory / 1024**3, 1),
@@ -61,4 +64,9 @@ def benchmark(make_model, infer, frames: np.ndarray, device: str = "cuda", warmu
     if device == "cuda":
         torch.cuda.empty_cache()
     ms = 1000 * float(np.mean(times)) / len(frames)
-    return {"ms_per_frame": ms, "fps": 1000 / ms, "peak_mem_gb": peak, "n_frames": len(frames)}
+    from .memory import _STATE
+
+    # recorded so that timings made with different attention code are never mixed up
+    attention = "sdpa" if _STATE["installed"] else "official"
+    return {"ms_per_frame": ms, "fps": 1000 / ms, "peak_mem_gb": peak, "n_frames": len(frames),
+            "encoder_attention": attention}

@@ -105,6 +105,16 @@ def paired_comparison(results_a: dict[str, dict], results_b: dict[str, dict], me
     return block_bootstrap_mean(diffs, **kw)
 
 
+def video_average(per_video: dict[str, dict], metric: str = "absrel", dataset: str | None = None) -> float:
+    """Official benchmark averaging: the mean over videos of each video's mean.
+
+    ``summary_table`` instead pools all frames of all videos; the two agree when
+    every video has the same number of frames.
+    """
+    vals = [r["mean"][metric] for n, r in per_video.items() if dataset is None or n.startswith(dataset + "/")]
+    return float(np.mean(vals))
+
+
 def evaluate_per_image(pred_disp: np.ndarray, gt_depth: np.ndarray) -> dict:
     """Single-image protocol (Table 2): a separate scale and shift for every frame."""
     rows = [evaluate(pred_disp[i : i + 1], gt_depth[i : i + 1]) for i in range(len(pred_disp))]

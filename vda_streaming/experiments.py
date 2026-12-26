@@ -13,7 +13,27 @@ from typing import Callable
 
 import numpy as np
 
-from .metrics import evaluate
+from .metrics import evaluate, video_average
+
+# Published numbers we compare against (offline mode, same protocol: up to 500
+# frames per video, one scale and shift per video). Paper Table 1, "Ours" rows.
+PAPER_TABLE1_BONN = {
+    "vits": {"absrel": 0.083, "delta1": 0.950},
+    "vitl": {"absrel": 0.071, "delta1": 0.959},
+}
+# The only published streaming result: the official README, ViT-L on ScanNet
+# (offline -> streaming delta1). Different dataset, so context, not a baseline.
+README_STREAMING_SCANNET_VITL = {"offline_delta1": 0.926, "streaming_delta1": 0.836}
+
+
+def paper_comparison(per_video: dict[str, dict], encoder: str):
+    """Our re-run of the released offline model on Bonn next to the paper's Table 1."""
+    import pandas as pd
+
+    ours = {m: video_average(per_video, m, dataset="bonn") for m in ("absrel", "delta1")}
+    paper = PAPER_TABLE1_BONN[encoder]
+    return pd.DataFrame({"paper, Table 1": paper, "our re-run": ours,
+                         "difference": {m: ours[m] - paper[m] for m in paper}}).T.round(4)
 
 
 def run_on_sequences(infer: Callable[[np.ndarray], np.ndarray], sequences: dict, keep: str | None = None,

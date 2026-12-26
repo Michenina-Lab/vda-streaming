@@ -69,3 +69,16 @@ def test_comparison_gif(tmp_path):
                         tmp_path / "x.gif", width=64)
     im = Image.open(tmp_path / "x.gif")
     assert im.n_frames == 4 and im.size == (3 * 64, 48 + 22)
+
+
+def test_video_average_and_paper_comparison():
+    import numpy as np
+    from vda_streaming.experiments import paper_comparison
+    from vda_streaming.metrics import video_average
+
+    per_video = {"bonn/a": {"mean": {"absrel": 0.1, "delta1": 0.9}, "absrel": np.full(10, 0.1)},
+                 "bonn/b": {"mean": {"absrel": 0.2, "delta1": 0.8}, "absrel": np.full(30, 0.2)},
+                 "tum/c": {"mean": {"absrel": 0.5, "delta1": 0.5}, "absrel": np.full(5, 0.5)}}
+    assert abs(video_average(per_video, "absrel", dataset="bonn") - 0.15) < 1e-12
+    table = paper_comparison(per_video, "vits")
+    assert abs(table.loc["difference", "absrel"] - (0.15 - 0.083)) < 1e-4

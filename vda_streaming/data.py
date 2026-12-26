@@ -5,8 +5,8 @@ factor 5000), so the same loader serves both. We never train on TUM: it is our
 cross-dataset test set.
 
 Bonn is one of the five video benchmarks of the paper (Table 1). It is freely
-downloadable, its ground truth is real Kinect depth, and it has 26 sequences,
-so we can train on some sequences and evaluate on others.
+downloadable, its ground truth is real Kinect depth, and it has more than twenty
+sequences, so we can train on some sequences and evaluate on others.
 Depth PNGs store millimetres x 5 (factor 5000), as in the official benchmark.
 """
 
