@@ -149,7 +149,8 @@ ViT-S, streaming unless marked, mean over 3 seeds for trained models (Kaggle, Te
 | **Streaming, distilled** | **0.098** | **0.936** | **0.132** | **0.828** |
 
 - **Our evaluation reproduces the paper.** Our re-run of the released offline ViT-S on Bonn gives AbsRel 0.075 and
-  δ1 0.972; the paper's Table 1 gives 0.083 and 0.950 for the same model and protocol. *[Once Part 9 has run: add
+  δ1 0.972; the paper's Table 1 gives 0.083 and 0.950 for the same model and protocol (the paper does not name
+  its Bonn sequences, and its long-video study uses 10 Bonn scenes, so its set may differ from ours). *[Once Part 9 has run: add
   whether the official file-order pairing explains the remaining gap.]*
 - **The streaming drop is real** on both datasets: AbsRel +0.030 [+0.023, +0.040] on Bonn and +0.030 [+0.020, +0.039] on TUM.
 - **Causality explains it; cache drift is not needed.** The offline model with a causal mask, which has no cache,
