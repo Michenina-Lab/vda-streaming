@@ -176,7 +176,7 @@ Differences between our runs are paired frame by frame.
 | Offline, released weights | Paper, Table 1 (Bonn, VDA-S / VDA-L) | same model and checkpoint, up to 500 frames, one scale and shift per video, official averaging |
 | Streaming, zero-shot | our offline re-run | same weights and frames; the authors only report streaming on ScanNet (ViT-L), shown as context |
 | Offline with causal mask | our offline re-run | identical pipeline, only the mask differs |
-| Cache of 1 to 31 frames | each other, and cache 31 vs official streaming | same cache code; our 31-frame policy is checked against the official one |
+| Cache of 1 to 31 frames | each other, and cache 31 vs official streaming | same cache code; our 31-frame cache differs from the official one in one entry (a second copy of frame 0 instead of frame t−41), and Part 4 measures the effect |
 | Fine-tuned causal | fine-tuned control, and zero-shot streaming | same data, seeds, steps and learning rate; only the mask differs |
 | Distilled | zero-shot streaming, and fine-tuned causal | same clips, seeds, steps and learning rate; only the target differs |
 | Single-image check | the original model on the same frames | the paper's Table 2 uses ViT-L on other datasets |

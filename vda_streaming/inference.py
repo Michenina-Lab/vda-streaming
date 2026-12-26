@@ -93,8 +93,10 @@ def stream_infer_cache(model_stream, frames: np.ndarray, cache_len: int = 31, n_
     frames of the video (anchors that fix the scale, like the paper's key frames)
     plus the ``cache_len - n_anchor`` most recent frames. ``cache_len`` must be
     <= 31 because the temporal positional encoding covers 32 positions.
-    Note: this is our own cache policy; it is close to, not identical with, the
-    official ``infer_video_depth_one``.
+    Note: this is our own cache policy. The official ``infer_video_depth_one``
+    attends to frame 0, frame t-41 and the 29 most recent frames (it mimics the
+    offline key frames); with ``cache_len=31, n_anchor=2`` we use two copies of
+    frame 0 instead of frame 0 and frame t-41, and otherwise the same frames.
     """
     assert 1 <= cache_len <= 31 and 0 <= n_anchor <= cache_len
     if device == "cpu":
