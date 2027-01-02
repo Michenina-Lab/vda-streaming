@@ -49,8 +49,8 @@ Datasets are downloaded to `data/`, results and trained weights are saved to `ou
 
 ## Usage
 
-Everything runs from one notebook, `notebooks/streaming_vda.ipynb`, written in the style of the course's
-exercise sheets: each part ends with questions to answer.
+Everything runs from one notebook, `notebooks/streaming_vda.ipynb`, our project report: each part states
+its question, runs the experiment and discusses the results.
 
 | Part | Question |
 | --- | --- |
